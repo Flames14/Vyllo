@@ -56,7 +56,7 @@ class YouTubeSyncApiService @Inject constructor(
         try {
             if (NewPipe.getDownloader() == null) {
                 NewPipe.init(OkHttpDownloader(), Localization.DEFAULT, ContentCountry.DEFAULT)
-                YoutubeStreamExtractor.setFetchIosClient(false)
+                // newpipeextractor 0.27+ no longer ships the iOS client (no poToken).
                 PoTokenProviderImpl.init(context)
                 YoutubeStreamExtractor.setPoTokenProvider(PoTokenProviderImpl)
             }

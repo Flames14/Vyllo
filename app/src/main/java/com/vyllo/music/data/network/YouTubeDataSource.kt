@@ -94,6 +94,12 @@ class YouTubeDataSource @Inject constructor(
         /** Used when the charts kiosk is unavailable or region-restricted. */
         private const val TRENDING_FALLBACK_QUERY = "trending music hits"
 
+        /** Cap on tracks pulled out of one playlist / Mix (keeps a tap responsive). */
+        private const val MAX_PLAYLIST_TRACKS = 100
+
+        /** Hard stop on playlist continuation fetches. */
+        private const val MAX_PLAYLIST_PAGES = 8
+
         @Volatile
         private var newPipeReady = false
 
@@ -110,7 +116,8 @@ class YouTubeDataSource @Inject constructor(
             synchronized(YouTubeDataSource::class.java) {
                 if (newPipeReady) return
                 NewPipe.init(OkHttpDownloader(), Localization.DEFAULT, ContentCountry.DEFAULT)
-                YoutubeStreamExtractor.setFetchIosClient(false)
+                // The iOS client is gone from newpipeextractor 0.27+: its poToken can no
+                // longer be generated, so there is nothing left to opt in or out of.
                 PoTokenProviderImpl.init(context.applicationContext)
                 YoutubeStreamExtractor.setPoTokenProvider(PoTokenProviderImpl)
                 newPipeReady = true
@@ -261,6 +268,54 @@ suspend fun getTrendingMusic(): List<MusicItem> = withContext(feedDispatcher) {
             durationSecs = info.duration
         )
     }
+
+    /**
+     * Expands a playlist / YouTube Mix URL into its individual tracks.
+     *
+     * Feeds surface Mix cards ("Mix - <song>") as playlist entries, so tapping one
+     * used to hand a `list=` URL to the *stream* extractor, which can never resolve
+     * it. Reading the playlist here gives playback a real song queue instead.
+     */
+    suspend fun getPlaylistTracks(url: String, limit: Int = MAX_PLAYLIST_TRACKS): List<MusicItem> =
+        withContext(feedDispatcher) {
+            val playlistUrl = when {
+                url.startsWith("http://") || url.startsWith("https://") -> url
+                url.isBlank() -> return@withContext emptyList()
+                else -> "https://www.youtube.com/playlist?list=" +
+                    url.substringAfter("list=").substringBefore("&").substringBefore("#")
+            }
+            try {
+                val extractor = ServiceList.YouTube.getPlaylistExtractor(playlistUrl)
+                runInterruptible { extractor.fetchPage() }
+
+                val tracks = LinkedHashMap<String, MusicItem>()
+                var page = extractor.initialPage
+                var pageCount = 0
+                while (tracks.size < limit && pageCount < MAX_PLAYLIST_PAGES) {
+                    pageCount++
+                    mapItems(page.items)
+                        .filter { it.type == MusicItemType.SONG && it.url.isNotBlank() }
+                        .forEach { tracks.putIfAbsent(it.url, it) }
+
+                    val nextPage = page.nextPage ?: break
+                    if (nextPage.url == null && nextPage.ids == null) break
+                    val fetched = try {
+                        runInterruptible { extractor.getPage(nextPage) }
+                    } catch (e: Exception) {
+                        SecureLogger.w("YouTubeDataSource", "Playlist page ${pageCount + 1} failed", e)
+                        null
+                    } ?: break
+                    page = fetched
+                }
+                SecureLogger.d("YouTubeDataSource") {
+                    "Expanded playlist ($pageCount page(s)) to ${tracks.size} tracks: $playlistUrl"
+                }
+                tracks.values.take(limit).toList()
+            } catch (e: Exception) {
+                SecureLogger.e("YouTubeDataSource", "Playlist expansion failed for $url", e)
+                emptyList()
+            }
+        }
 
     suspend fun getOrFetchStreamInfo(url: String, force: Boolean): StreamInfo = withContext(playbackDispatcher) {
         if (!force) {

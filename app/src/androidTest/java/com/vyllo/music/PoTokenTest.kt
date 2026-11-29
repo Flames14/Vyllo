@@ -11,7 +11,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
-import org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeStreamExtractor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import android.util.Log
@@ -24,9 +23,8 @@ class PoTokenTest {
         val appContext = InstrumentationRegistry.getInstrumentation().targetContext
         val dataSource = YouTubeDataSource(appContext)
 
-        // Allow iOS client fallback
-        YoutubeStreamExtractor.setFetchIosClient(true)
-
+        // newpipeextractor 0.27+ removed the iOS client (its poToken can no longer
+        // be generated), so extraction runs on the remaining clients only.
         val videoUrls = listOf(
             "https://www.youtube.com/watch?v=kJQP7kiw5Fk",
             "https://www.youtube.com/watch?v=9bZkp7q19f0",

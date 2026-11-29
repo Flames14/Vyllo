@@ -651,12 +651,24 @@ class PlayerViewModel @Inject constructor(
         setPlaybackLoading(true, item.url)
         viewModelScope.launch {
             try {
-                val keepQueue = shouldKeepQueue(fromQueue, preferenceManager.isQueueSticky)
-                val result = playMusicUseCase.execute(item, isVideo = isVideo, keepQueue = keepQueue)
+                // A Mix / playlist card has no stream of its own: expand it into its
+                // tracks, queue them and play the first one instead of failing.
+                val playable = expandPlaylistItem(item)
+                if (mySeq != playRequestSeq) return@launch
+                if (playable == null) {
+                    onResult?.invoke(
+                        com.vyllo.music.domain.model.PlayResult.Failure(
+                            "Could not load this mix. It may be private or empty."
+                        )
+                    )
+                    return@launch
+                }
+                val keepQueue = playable !== item || shouldKeepQueue(fromQueue, preferenceManager.isQueueSticky)
+                val result = playMusicUseCase.execute(playable, isVideo = isVideo, keepQueue = keepQueue)
                 if (mySeq != playRequestSeq) return@launch
                 if (result is com.vyllo.music.domain.model.PlayResult.Success) {
                     if (!fromQueue || _uiState.value.relatedSongs.isEmpty()) {
-                        loadRelatedSongs(item)
+                        loadRelatedSongs(playable)
                     }
                 }
                 onResult?.invoke(result)
@@ -666,6 +678,22 @@ class PlayerViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    /**
+     * Turns a playlist / Mix item into the first track of its list, replacing the
+     * queue with every track it resolved.
+     *
+     * Returns [item] unchanged for ordinary songs, and null when the list has no
+     * playable tracks.
+     */
+    private suspend fun expandPlaylistItem(item: MusicItem): MusicItem? {
+        if (!item.isPlaylistContent) return item
+        val tracks = runCatching { repository.getPlaylistTracks(item.url) }
+            .getOrDefault(emptyList())
+        if (tracks.isEmpty()) return null
+        playbackQueueManager.replaceQueue(tracks, 0)
+        return tracks.first()
     }
 
     /**

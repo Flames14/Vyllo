@@ -150,6 +150,9 @@ class MusicRepositoryImpl @Inject constructor(
     override suspend fun getMoreRelatedSongs(url: String): List<MusicItem> =
         relatedPoolManager.getMoreRelatedSongs(url)
 
+    override suspend fun getPlaylistTracks(url: String): List<MusicItem> =
+        youtubeDataSource.getPlaylistTracks(url)
+
     override suspend fun getArtistSongs(artist: String, excludeUrls: Set<String>): List<MusicItem> =
         relatedPoolManager.getArtistSongs(artist, excludeUrls)
 

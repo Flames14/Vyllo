@@ -59,8 +59,8 @@ android {
         applicationId = "com.vyllo.music"
         minSdk = 24
         targetSdk = 36
-        versionCode = 15
-        versionName = "v2.7.1"
+        versionCode = 16
+        versionName = "v2.8.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         
         // Sensitive values come from env vars or local (gitignored) properties — never from source.
@@ -88,8 +88,11 @@ android {
 
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        // Java 17: newpipeextractor 0.27+ is built for 17 and ships Java records
+        // (Description). Targeting 11 makes D8 reject the record desugaring with
+        // "no global-synthetics consumer" when it dexes the library's jar.
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
     packaging {
         resources.excludes.add("META-INF/DEPENDENCIES")
@@ -241,7 +244,7 @@ android {
 // JVM target for all Kotlin compilation (replaces the removed `android.kotlinOptions`).
 kotlin {
     compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
@@ -313,8 +316,8 @@ dependencies {
     // (Also pulls in androidx.profileinstaller so the profile is usable on all API levels.)
     baselineProfile(project(":baseline-profile"))
 
-    // NewPipe Extractor
-    implementation("com.github.teamnewpipe:newpipeextractor:v0.26.3")
+    // NewPipe Extractor (latest release; see .github/dependabot.yml for tracking)
+    implementation("com.github.teamnewpipe:newpipeextractor:v0.27.1")
 
     // Network
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

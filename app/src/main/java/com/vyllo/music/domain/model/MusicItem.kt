@@ -81,6 +81,17 @@ data class MusicItem(
         get() = normalizeArtistKey(uploader)
 
     /**
+     * True when this item addresses a playlist / YouTube Mix rather than one video.
+     *
+     * Search, home and related feeds surface Mix cards ("Mix - <song>") as playlist
+     * entries; their URL is a `list=` page, so it cannot be handed to the stream
+     * extractor directly and has to be expanded into its tracks first.
+     */
+    val isPlaylistContent: Boolean
+        get() = type == MusicItemType.PLAYLIST ||
+            (url.contains("list=") && !url.contains("watch?v="))
+
+    /**
      * Attempts to get the highest resolution thumbnail from YouTube or Google CDN thumbnail URLs.
      */
     fun getHighResThumbnailUrl(): String {

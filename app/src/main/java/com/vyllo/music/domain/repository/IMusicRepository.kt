@@ -23,6 +23,12 @@ interface IMusicRepository {
     ): String?
     suspend fun getLocalStreamUrl(url: String): String?
     suspend fun getRelatedSongs(url: String, force: Boolean = false): List<MusicItem>
+
+    /**
+     * Tracks of a YouTube playlist or Mix, in playlist order. Empty when the list is
+     * private, empty or cannot be parsed.
+     */
+    suspend fun getPlaylistTracks(url: String): List<MusicItem>
     suspend fun getMoreRelatedSongs(url: String): List<MusicItem>
     suspend fun getArtistSongs(artist: String, excludeUrls: Set<String> = emptySet()): List<MusicItem>
     suspend fun getDiscoverSimilarSongs(

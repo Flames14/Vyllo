@@ -259,20 +259,7 @@ object PoTokenProviderImpl : PoTokenProvider {
         return PoTokenResult(visitorData, playerPot, streamingPot)
     }
 
-    override fun getWebEmbedClientPoToken(videoId: String): PoTokenResult? {
-        return getWebClientPoToken(videoId)
-    }
-
-    override fun getAndroidClientPoToken(videoId: String): PoTokenResult? {
-        // Return null so the extractor uses getAndroidReelPlayerResponse()
-        // which does not require a PoToken. Using a WEB-derived PoToken here
-        // causes 403 errors because YouTube validates client-PoToken identity match.
-        return null
-    }
-
-    override fun getIosClientPoToken(videoId: String): PoTokenResult? {
-        // Return null so the extractor uses the plain iOS player endpoint.
-        // Same rationale as getAndroidClientPoToken.
-        return null
-    }
+    // newpipeextractor 0.27+ removed the ANDROID, IOS and WEB_EMBEDDED-player
+    // poToken hooks (those clients are unsupported), so only the WEB token above
+    // is required; the extractor handles the remaining clients itself.
 }
